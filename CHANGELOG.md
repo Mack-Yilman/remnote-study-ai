@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.2.1 — 2026-12-17
+
+- **Error que corrige:** en otras sesiones, RemNote no se abría al usar sus herramientas. El modelo las llamaba sin
+  cargar la skill y recibía «ejecuta `rsa abrir`» sin saber dónde está el plugin; con RemNote abierto pero inactivo, el
+  puente devolvía el `HTTP 400 «Open the RemNote desktop app…»` sin indicación.
+- **Los mensajes traen el comando exacto:** «RemNote está cerrado. Ábrelo con: `node "<ruta>/rsa.mjs" abrir` …», con
+  la ruta absoluta del plugin instalado. Lo mismo dicen las instrucciones MCP del servidor.
+- **Frontmatter de la skill entre comillas:** `claude plugin validate` fallaba porque el `description` tenía `: ` sin
+  comillas (YAML estricto la cargaría sin metadatos).
+- **App inactiva:** el 400 «Open the RemNote desktop app» se responde con «RemNote está abierto pero no atiende…» y el
+  comando; `rsa abrir` relanza `RemNote.exe` en ese caso (es de instancia única: solo trae su ventana al frente).
+
 ## 0.2.0 — 2026-11-26
 
 - **Error que corrige:** RemNote se abría solo al iniciar sesiones de Claude Code en cualquier proyecto. Causa: Claude

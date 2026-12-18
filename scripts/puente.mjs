@@ -9,15 +9,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { leerConfig, archivo, dirDatos } from './lib/config.mjs';
-import { puertoAbierto, enviar, ErrorHttp, noEntregado } from './lib/remnote.mjs';
+import { puertoAbierto, enviar, ErrorHttp, noEntregado, esAppNoAbierta } from './lib/remnote.mjs';
 import { anotar } from './lib/incidencias.mjs';
 
 const cfg = leerConfig();
 const CACHE = archivo('cache.json');
 const INCLUIDA = path.join(import.meta.dirname, '..', 'schemas', 'herramientas-remnote.json');
+// Ruta absoluta del CLI: el modelo puede usar las herramientas sin haber cargado la skill y no sabe dónde está el plugin
+// (2026-12-17: dos sesiones no abrieron RemNote por eso; una improvisó una ruta equivocada del .exe).
+const ABRIR = `node "${path.join(import.meta.dirname, 'rsa.mjs')}" abrir`;
 // Se inyecta en todas las sesiones: breve, y frena las llamadas que el usuario no pidió.
-const INSTRUCCIONES = 'Herramientas de RemNote (plugin remnote-study-ai). Úsalas solo si el usuario pide algo de RemNote, y antes carga la skill remnote: es la que abre RemNote. Usa search_docs para obtener los ids antes de leer o editar; las herramientas de escritura modifican la base del usuario.';
-const CERRADO = 'RemNote está cerrado. Carga la skill remnote (ejecuta `rsa abrir`) y repite la llamada.';
+const INSTRUCCIONES = `Herramientas de RemNote (plugin remnote-study-ai). Úsalas solo si el usuario pide algo de RemNote, y antes carga la skill remnote. Si RemNote está cerrado o no responde, ábrelo con: ${ABRIR} (no modifica datos; vale también en modo plan; no busques el .exe por tu cuenta). Usa search_docs para obtener los ids antes de leer o editar; las herramientas de escritura modifican la base del usuario.`;
+const CERRADO = `RemNote está cerrado. Ábrelo con: ${ABRIR} (no modifica datos; vale también en modo plan) y repite la llamada.`;
+const NO_ATIENDE = `RemNote está abierto pero no atiende (su ventana está inactiva). Ejecuta: ${ABRIR} (trae RemNote al frente; no modifica datos) y repite la llamada.`;
 let sesion = null;
 
 const log = (m) => process.stderr.write(`[remnote-study-ai] ${m}\n`);
@@ -121,6 +125,10 @@ async function procesar(linea) {
       return;
     } catch (e) {
       ultimo = e;
+      if (esAppNoAbierta(e)) {
+        anotar('app-no-abierta', `${msg.method} ${msg.params?.name || ''}: ${e.message}`);
+        return error(msg, NO_ATIENDE);
+      }
       if (e instanceof ErrorHttp && !e.reintentable) break; // 401, 400…: reintentar no lo arregla
       // Una herramienta puede escribir: solo se reintenta si la petición no llegó a RemNote.
       if (msg.method === 'tools/call' && !noEntregado(e)) break;

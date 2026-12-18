@@ -48,15 +48,21 @@ export function lanzarRemNote(exe) {
 // El puerto abre a los ~3 s, pero la app tarda más en cargar (19 s minimizada, 4 s normal; medido el 2026-11-26). Una
 // petición que llega antes queda colgada hasta que el servidor responde 400 «Timed out waiting for the RemNote desktop
 // app» a los 60 s. Por eso se sondea con una llamada corta de solo lectura hasta que responda.
+// Devuelve true, false o 'sin-app' (el proceso escucha pero la app no atiende: hay que traerla al frente).
 async function appLista(cfg) {
   try {
     const { mensajes } = await enviar({ ...cfg, timeoutMs: 4000 },
       JSON.stringify({ jsonrpc: '2.0', id: 'rsa-sonda', method: 'tools/call', params: { name: 'get_user_info', arguments: {} } }));
     return mensajes.some((m) => { try { return JSON.parse(m).result !== undefined; } catch { return false; } });
   } catch (e) {
+    if (esAppNoAbierta(e)) return 'sin-app';
     return e instanceof ErrorHttp && (e.status === 401 || e.status === 403); // token malo: lo informa la llamada real
   }
 }
+
+// 400 de RemNote con el puerto abierto: «Open the RemNote desktop app before calling MCP tools.» (visto el 2026-12-17,
+// con la app abierta pero inactiva; se arregló al traer la ventana al frente).
+export const esAppNoAbierta = (e) => e instanceof ErrorHttp && e.status === 400 && /Open the RemNote desktop app/i.test(e.message);
 
 let enCurso = null;
 let ultimoLanzamiento = 0;
@@ -67,13 +73,15 @@ export function asegurarListo(cfg, { lanzar = lanzarRemNote, sondeoMs = 500, ori
   enCurso = (async () => {
     // Un puerto abierto no basta: si RemNote se está abriendo, la app aún no responde y la llamada quedaría colgada.
     const escucha = await puertoAbierto(cfg.host, cfg.port);
-    if (escucha && await appLista(cfg)) return { ok: true };
+    const estado = escucha ? await appLista(cfg) : false;
+    if (estado === true) return { ok: true };
     if (!escucha && !fs.existsSync(cfg.exe)) {
       const r = { ok: false, motivo: 'no-instalado', mensaje: `No se encontró RemNote en ${cfg.exe}. Corrige REMNOTE_EXE_PATH en ~/.remnote-study-ai/config.env.` };
       anotar(r.motivo, r.mensaje, origen);
       return r;
     }
-    if (!escucha && Date.now() - ultimoLanzamiento > 30000) {
+    // Con 'sin-app' se relanza también: RemNote es de instancia única y relanzarlo solo trae su ventana (probado).
+    if ((!escucha || estado === 'sin-app') && Date.now() - ultimoLanzamiento > 30000) {
       ultimoLanzamiento = Date.now();
       log(`Abriendo RemNote minimizado (${cfg.exe})…`);
       lanzar(cfg.exe);
@@ -81,12 +89,14 @@ export function asegurarListo(cfg, { lanzar = lanzarRemNote, sondeoMs = 500, ori
     const limite = Date.now() + cfg.esperaMs;
     while (Date.now() < limite) {
       await sleep(sondeoMs);
-      if (await puertoAbierto(cfg.host, cfg.port) && await appLista(cfg)) return { ok: true };
+      if (await puertoAbierto(cfg.host, cfg.port) && await appLista(cfg) === true) return { ok: true };
     }
     // sin-mcp solo si el puerto sigue cerrado: con el puerto abierto, la app solo está tardando en cargar.
     const r = !(await puertoAbierto(cfg.host, cfg.port)) && procesoAbierto()
       ? { ok: false, motivo: 'sin-mcp', mensaje: `RemNote está abierto pero su servidor MCP no responde en ${cfg.host}:${cfg.port}. Actívalo en RemNote: Settings → Developer → MCP server.` }
-      : { ok: false, motivo: 'tiempo', mensaje: `RemNote no respondió en ${cfg.esperaMs / 1000} s en ${cfg.host}:${cfg.port}. Ábrelo a mano o sube REMNOTE_WAIT_MS.` };
+      : estado === 'sin-app'
+        ? { ok: false, motivo: 'sin-app', mensaje: 'RemNote está abierto pero no atiende al servidor MCP. Trae su ventana al frente (o ábrelo desde la barra de tareas) y vuelve a intentarlo.' }
+        : { ok: false, motivo: 'tiempo', mensaje: `RemNote no respondió en ${cfg.esperaMs / 1000} s en ${cfg.host}:${cfg.port}. Ábrelo a mano o sube REMNOTE_WAIT_MS.` };
     anotar(r.motivo, r.mensaje, origen);
     return r;
   })().finally(() => { enCurso = null; });
