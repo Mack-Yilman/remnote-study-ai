@@ -1,6 +1,6 @@
 ---
 name: remnote
-description: Trabaja con la base de RemNote Desktop por su servidor MCP oficial y abre RemNote si está cerrada. Úsala solo si el pedido menciona RemNote: «busca en RemNote», «qué tengo en RemNote sobre…», «crea tarjetas en RemNote de…», «¿ya tengo tarjetas de X en RemNote?», «quiz con mis notas de RemNote», «agrega esto a RemNote», «mi daily de RemNote», «pasa mis errores a RemNote», o si otro plugin pide pasar errores a RemNote. No la uses para tarjetas o quizzes que no mencionan RemNote.
+description: "Trabaja con la base de RemNote Desktop por su servidor MCP oficial y abre RemNote si está cerrada. Úsala solo si el pedido menciona RemNote: «busca en RemNote», «qué tengo en RemNote sobre…», «crea tarjetas en RemNote de…», «¿ya tengo tarjetas de X en RemNote?», «quiz con mis notas de RemNote», «agrega esto a RemNote», «mi daily de RemNote», «pasa mis errores a RemNote», o si otro plugin pide pasar errores a RemNote. No la uses para tarjetas o quizzes que no mencionan RemNote."
 ---
 
 # RemNote
@@ -21,8 +21,9 @@ node "<raíz>/scripts/rsa.mjs" abrir
 - Si imprime `RemNote está listo.`, sigue.
 - Si imprime otra cosa, dile al usuario ese mensaje tal cual (dice cómo arreglarlo) y no sigas.
 - Si algo falla dos veces, ejecuta `rsa doctor` y muéstrale lo que salga con ✘.
-- Solo `rsa abrir` abre RemNote: las herramientas no lo hacen. Si una responde «RemNote está cerrado», ejecuta
-  `rsa abrir` y repite la llamada.
+- Solo `rsa abrir` abre RemNote: las herramientas no lo hacen. Si una responde «RemNote está cerrado», «no atiende» u
+  «Open the RemNote desktop app», ejecuta `rsa abrir` (el mensaje trae el comando con su ruta) y repite la llamada.
+  Nunca busques ni lances `RemNote.exe` por tu cuenta. Abrir RemNote no modifica datos: hazlo también en modo plan.
 
 ## 2. Cargar el flujo oficial
 

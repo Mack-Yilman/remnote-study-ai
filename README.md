@@ -30,7 +30,7 @@ scripts/rsa.mjs (CLI: abrir, tarjetas, doctor)
 ```
 
 - **Caché sin conexión:** cuando RemNote está cerrado y el agente solicita `initialize` o `tools/list`, `scripts/puente.mjs` responde usando `~/.remnote-study-ai/cache.json` (o la lista incluida en `schemas/herramientas-remnote.json` en una instalación nueva) sin iniciar la aplicación.
-- **Apertura bajo demanda:** el puente nunca abre RemNote. Solo la skill `remnote` (al ejecutar `rsa abrir`) lanza `RemNote.exe` minimizado mediante PowerShell si el puerto `7788` no responde, para no robar el foco, y sondea el puerto hasta que el servidor esté listo. Si llega una llamada `tools/call` con RemNote cerrado, el puente responde indicando cargar la skill `remnote` y ejecutar `rsa abrir`.
+- **Apertura bajo demanda:** el puente nunca abre RemNote. Solo la skill `remnote` (al ejecutar `rsa abrir`) lanza `RemNote.exe` minimizado mediante PowerShell si el puerto `7788` no responde, para no robar el foco, y sondea el puerto hasta que el servidor esté listo. Si llega una llamada `tools/call` con RemNote cerrado, el puente responde con el comando exacto para abrirlo (`node "<ruta del plugin>/scripts/rsa.mjs" abrir`), para que el agente lo abra aunque no haya cargado la skill. Si RemNote está abierto pero inactivo (`HTTP 400 «Open the RemNote desktop app…»`), `rsa abrir` relanza `RemNote.exe`, que solo trae su ventana al frente.
 - **Sin sesiones obligatorias:** el servidor MCP oficial de RemNote acepta `tools/call` sin requerir `initialize` previo, lo que permite que el CLI `rsa` se comunique directamente por HTTP.
 - **Nombres en cada agente:** en Claude Code las herramientas se exponen como `mcp__plugin_remnote-study-ai_remnote__<herramienta>`; en Antigravity (`agy`), el servidor del plugin se llama `remnote-study-ai_remnote`.
 
@@ -216,7 +216,8 @@ Errores frecuentes y cómo resolverlos:
 | `RemNote está abierto pero su servidor MCP no responde en 127.0.0.1:7788. Actívalo en RemNote: Settings → Developer → MCP server.` | RemNote está corriendo pero el servidor MCP está apagado. | En RemNote Desktop, abre `Settings → Developer → MCP server` y actívalo. |
 | `RemNote no respondió en 60 s en 127.0.0.1:7788. Ábrelo a mano o sube REMNOTE_WAIT_MS.` | RemNote tardó más del tiempo configurado en abrir o levantar el puerto. | Ábrelo manualmente o sube `REMNOTE_WAIT_MS` en `~/.remnote-study-ai/config.env`. |
 | `RemNote rechazó el token (HTTP 401). Copia el token vigente de RemNote (Settings → Developer → MCP) en REMNOTE_MCP_AUTH de ~/.remnote-study-ai/config.env, con el prefijo «Bearer ».` | El token falta, caducó o no lleva el prefijo `Bearer ` (el servidor responde `401 {"error":"Unauthorized"}`). | Copia el token actual desde `Settings → Developer → MCP` en RemNote y guárdalo como `REMNOTE_MCP_AUTH=Bearer rn_mcp_TU_TOKEN`. |
-| `RemNote está cerrado. Carga la skill remnote (ejecuta rsa abrir) y repite la llamada.` | Se llamó a una herramienta MCP con RemNote cerrado (el puente ya no abre la aplicación). | Carga la skill `remnote` o ejecuta `node scripts/rsa.mjs abrir` y repite la llamada. |
+| `RemNote está cerrado. Ábrelo con: node "<ruta>/rsa.mjs" abrir …` | Se llamó a una herramienta MCP con RemNote cerrado (el puente no abre la aplicación). | Ejecuta el comando del mensaje (el agente lo hace solo) y repite la llamada. |
+| `RemNote está abierto pero no atiende (su ventana está inactiva)…` | RemNote respondió `HTTP 400 «Open the RemNote desktop app before calling MCP tools.»`: el proceso escucha, pero la app no atiende. | Ejecuta el comando del mensaje: relanza RemNote, que trae su ventana al frente. Si sigue, ábrela a mano desde la barra de tareas. |
 
 ---
 

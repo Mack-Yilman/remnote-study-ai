@@ -159,6 +159,9 @@ test('3. Cerrado: tools/call devuelve error de RemNote cerrado, no abre RemNote 
     const res = await p.esperarId(1);
     assert.ok(res.error);
     assert.match(res.error.message, /RemNote está cerrado/);
+    // El modelo puede no haber cargado la skill: el mensaje trae el comando con la ruta real del CLI.
+    const ruta = res.error.message.match(/node "([^"]+rsa\.mjs)" abrir/)?.[1];
+    assert.ok(ruta && fs.existsSync(ruta), `ruta del CLI en el mensaje: ${res.error.message}`);
     assert.ok(!p.getStderr().includes('Abriendo RemNote'));
 
     const incPath = path.join(home, 'incidencias.jsonl');
@@ -242,6 +245,11 @@ for (const [modo, nombre, comprobar] of [
   }],
   ['202', '9. Abierto (202 sin cuerpo a una petición con id): el puente responde con error, no deja colgado al cliente', (res) => {
     assert.match(res.error.message, /no devolvió respuesta/);
+  }],
+  ['400-app', '14. Puerto abierto y app inactiva (400 «Open the RemNote desktop app»): responde con el comando rsa abrir', (res, srv) => {
+    assert.match(res.error.message, /node "[^"]+rsa\.mjs" abrir/);
+    assert.doesNotMatch(res.error.message, /HTTP 400/);
+    assert.equal(srv.peticiones.length, 1);
   }],
 ]) {
   test(nombre, { timeout: 10_000 }, async () => {
